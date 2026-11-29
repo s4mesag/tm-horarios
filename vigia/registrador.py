@@ -59,6 +59,7 @@ class Registro:
         self.prev = {}   # (route, veh, shape) -> (s, t)
         self.filas = []
         self.vistos_ts = {}  # (route, veh) -> último timestamp procesado
+        self.estado = {}     # (route, veh) -> {'sid', 's', 't', 'v'}: última posición sobre su recorrido (vigilante)
 
     def procesar(self, feed):
         ts_feed = feed["ts"] or int(time.time())
@@ -74,10 +75,12 @@ class Registro:
             self.vistos_ts[(r, veh)] = t
             x, y = recorridos.a_xy(v["lat"], v["lon"])
             candidatos = []
+            s_por_sid = {}
             for sid in self.red["rutas"][r]["shapes"]:
                 s, sep = self.proy[sid].proyectar(x, y)
                 if sep > MAX_SEP:
                     continue
+                s_por_sid[sid] = s
                 clave = (r, veh, sid)
                 ant = self.prev.get(clave)
                 self.prev[clave] = (s, t)
@@ -86,9 +89,13 @@ class Registro:
                     if 0 < dtt <= MAX_DT and 0 < ds <= MAX_V * dtt:
                         candidatos.append((sep, sid, ant, s, t))
             if not candidatos:
+                e = self.estado.get((r, veh))
+                if e and e["sid"] in s_por_sid and abs(s_por_sid[e["sid"]] - e["s"]) <= 40:
+                    e.update(t=t, v=0.0)  # detenido (estación, semáforo): sigue en el mismo punto
                 continue
             _, sid, (s0, t0), s1, t1 = min(candidatos)  # el recorrido más pegado al bus
             vel = (s1 - s0) / (t1 - t0)
+            self.estado[(r, veh)] = {"sid": sid, "s": s1, "t": t1, "v": vel}
             k = int(s0 // TRAMO) + 1
             while k * TRAMO <= s1:
                 b = k * TRAMO
@@ -143,6 +150,8 @@ def main():
             inicio = dt.datetime.now(BOGOTA)
     print(f"Registro de {inicio:%H:%M} a {fin:%H:%M} (hora Bogotá), cada {args.cada} s")
     reg = Registro(red)
+    import vigilante  # aquí para evitar import circular
+    vig = vigilante.desde_entorno(reg)
     lecturas = errores = 0
     ultimo_informe = time.time()
     while dt.datetime.now(BOGOTA) < fin:
@@ -151,6 +160,11 @@ def main():
             feed = gtfsrt.leer(args.feed)
             reg.procesar(feed)
             lecturas += 1
+            if vig:
+                try:
+                    vig.revisar()
+                except Exception as e:  # el vigilante nunca frena el registro; sin detalles (log público)
+                    print(f"[vigilante] error ({type(e).__name__})")
         except Exception as e:
             errores += 1
             print(f"[error] {type(e).__name__}: {e}")
@@ -164,7 +178,8 @@ def main():
             break  # archivo local: una sola lectura
         time.sleep(max(1.0, args.cada - (time.time() - t_ini)))
     ruta = reg.guardar(inicio)
-    print(f"Fin: lecturas={lecturas} errores={errores} pasos={len(reg.filas)} -> {ruta}")
+    print(f"Fin: lecturas={lecturas} errores={errores} pasos={len(reg.filas)} -> {ruta}"
+          + (f" avisos={vig.av.enviados}" if vig else ""))
     if lecturas == 0:
         sys.exit(1)
 

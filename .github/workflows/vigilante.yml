@@ -1,0 +1,53 @@
+# Vigilante a mano (fines de semana u horas fuera de las ventanas de registro).
+# De lunes a viernes, en 5:00-9:00 y 15:30-21:00, el vigilante ya corre dentro del workflow "registro".
+# Los viajes (VIAJES) y el tema de ntfy (NTFY_TEMA) viven en GitHub Secrets; el log solo muestra conteos.
+name: vigilante
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutos:
+        description: "Minutos de vigilancia"
+        required: false
+        default: "60"
+      todos:
+        description: "Vigilar todos los viajes sin mirar día ni horario"
+        type: boolean
+        default: false
+      prueba:
+        description: "Solo enviar un aviso de prueba"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vigilante
+  cancel-in-progress: true
+
+jobs:
+  vigilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Vigilar
+        env:
+          VIAJES: ${{ secrets.VIAJES }}
+          NTFY_TEMA: ${{ secrets.NTFY_TEMA }}
+          MINUTOS: ${{ inputs.minutos }}
+          TODOS: ${{ inputs.todos }}
+          PRUEBA: ${{ inputs.prueba }}
+        run: |
+          if [ "$PRUEBA" = "true" ]; then exec python3 vigia/vigilante.py --probar-aviso; fi
+          case "$MINUTOS" in ''|*[!0-9]*) MINUTOS=60 ;; esac
+          [ "$MINUTOS" -gt 180 ] && MINUTOS=180
+          if [ "$TODOS" = "true" ]; then
+            python3 vigia/vigilante.py --minutos "$MINUTOS" --todos
+          else
+            python3 vigia/vigilante.py --minutos "$MINUTOS"
+          fi

@@ -36,9 +36,11 @@ jobs:
           curl -sS -o /dev/null -w "positions.pb -> HTTP %{http_code}, %{size_download} bytes, %{time_total}s\n" \
             -A "tm-horarios/1.0" https://gtfs.transmilenio.gov.co/positions.pb
 
-      - name: Registrar posiciones
+      - name: Registrar posiciones (y vigilante con avisos, si hay viajes en secrets)
         env:
           MINUTOS: ${{ inputs.minutos }}
+          VIAJES: ${{ secrets.VIAJES }}
+          NTFY_TEMA: ${{ secrets.NTFY_TEMA }}
         run: |
           if [ -n "$MINUTOS" ]; then
             python3 vigia/registrador.py --minutos "$MINUTOS"

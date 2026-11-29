@@ -41,17 +41,21 @@ Prueba en vivo (27-nov-2026, ~19:43): predicción a 23 min con error ≈ 1 min.
 - `vigia/gtfsrt.py`: decodificador GTFS-RT sin dependencias.
 - `vigia/recorridos.py`: shapes de las rutas de `vigia/rutas.json` (caché en `datos/recorridos.json`) y proyección de puntos.
 - `vigia/registrador.py`: lee posiciones cada 20 s (el feed se actualiza cada ~26 s) y guarda cada cruce de tramo de 500 m en `datos/pasos/AAAA-MM-DD/HHMMSS.csv.gz` (`t, route, shape, veh, tramo_m, v_ms`).
+- `vigia/vigilante.py`: vigilante con avisos por ntfy. Viajes en el secret `VIAJES` (JSON) y tema en `NTFY_TEMA`. Velocidad = mediana de las muestras de los últimos 15 min aguas arriba (8–30 km/h). Solo imprime conteos (los logs de Actions son públicos); `--ver` y `--simular` son para uso local.
+- `.github/workflows/vigilante.yml`: vigilante a mano (`workflow_dispatch`: minutos, todos, prueba).
 - `.github/workflows/registro.yml`: corre el registrador de lunes a viernes en dos ventanas (5:00–9:00 y 15:30–21:00, hora Bogotá) y guarda los datos. Se limitó a propósito: los términos de GitHub piden que Actions se use para el proyecto, no como servidor de propósito general.
 
 ## Arquitectura prevista (costo cero)
 - **Registro** (hecho): GitHub Actions, ventanas de lunes a viernes.
-- **Vigilante con avisos**: GitHub Actions + ntfy (tema en secret), activado por horario o a mano.
+- **Vigilante con avisos** (hecho): corre dentro del registro de lunes a viernes (reutiliza la misma lectura del feed) o a mano con `vigilante.yml`.
 - **Puente**: Cloudflare Worker gratuito que solo reenvía los 3 `.pb`, con CORS restringido al origen de la app.
 - **App web** (GitHub Pages, instalable en iPhone): opciones con tiempos; GPS para la caminata.
 
 ## Hecho
 - GitHub Actions sí lee los feeds de TransMilenio (prueba 28-nov-2026: HTTP 200, 16 lecturas, 228 cruces de las 6 rutas).
+- Vigilante probado en local el 28-nov-2026 (sábado, ~22:40, avisos simulados): detecta buses y avisa; con pocos buses la velocidad saltaba, por eso se usa la mediana de 15 min.
 
 ## Pendientes
 - Tablas de calibración a partir de `datos/pasos` y medición del error.
-- Vigilante con avisos, puente Cloudflare, app web, transbordos y alternativas.
+- Vigilante: probarlo en hora pico real y medir el error de las ETA; usar las tablas de calibración cuando existan.
+- Puente Cloudflare, app web, transbordos y alternativas.
