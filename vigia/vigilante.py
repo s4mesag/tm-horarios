@@ -225,8 +225,19 @@ def main():
     args = ap.parse_args()
 
     if args.probar_aviso:
-        av = Avisador(os.environ.get("NTFY_TEMA", "").strip(), os.environ.get("NTFY_SERVIDOR", "").strip() or "https://ntfy.sh", args.simular)
-        ok = av.enviar("tm-horarios: prueba", "Si ves esto, los avisos funcionan.")
+        tema = os.environ.get("NTFY_TEMA", "").strip()
+        if not tema and not args.simular:
+            print("[prueba] falta NTFY_TEMA: no se envió nada")  # que la corrida falle y se note
+            sys.exit(1)
+        try:
+            n = len(cargar_viajes(os.environ.get("VIAJES", "").strip() or "[]"))
+            estado = f"Viajes leídos: {n}." if n else "Ojo: el secreto VIAJES está vacío."
+            print(f"[prueba] VIAJES: {'bien' if n else 'vacío'}")
+        except Exception as e:
+            estado = "Ojo: el secreto VIAJES tiene un error de formato."
+            print(f"[prueba] VIAJES inválido ({type(e).__name__})")
+        av = Avisador(tema, os.environ.get("NTFY_SERVIDOR", "").strip() or "https://ntfy.sh", args.simular)
+        ok = av.enviar("tm-horarios: prueba", "Si ves esto, los avisos funcionan. " + estado)
         sys.exit(0 if ok else 1)
 
     with open(os.path.join(AQUI, "rutas.json"), encoding="utf-8") as f:
