@@ -8,6 +8,10 @@ Objetivo: decir **cuándo salir** hacia una estación o paradero de TransMilenio
 - Costo cero: solo runners estándar de GitHub (nunca "larger runners"); Cloudflare Workers en plan gratuito sin tarjeta.
 - Workflows solo con `schedule` y `workflow_dispatch` (nunca `pull_request_target` ni `pull_request`); permisos mínimos; solo acciones oficiales de GitHub; entradas del usuario pasan por `env`, nunca interpoladas en `run`.
 
+## Principio: registrar siempre, avisar solo cuando el usuario viaja
+- El **registro para calibrar** corre en todas sus ventanas, vaya o no el usuario a la oficina: no depende de la pregunta «¿vas hoy?» ni de nada del vigilante (en `registrador.py` primero se procesa el feed y después, aparte, el vigilante; si este falla, el registro sigue).
+- Lo que sí depende de si viaja ese día: los **avisos** (modo `preguntar`) y, más adelante, lo que muestre la **app** (por defecto silencio; opciones cuando él dice que sale).
+
 ## Fuentes de datos (abiertas, sin clave)
 - GTFS-Realtime (cada ~26 s): `https://gtfs.transmilenio.gov.co/positions.pb`, `tripupdates.pb`, `alerts.pb`.
   - Las posiciones traen `route_id`, lat/lon, timestamp y vehículo (`label`). No traen velocidad, rumbo ni dirección.
