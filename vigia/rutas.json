@@ -1,0 +1,12 @@
+{
+  "nota": "Rutas que se registran para calibrar. Identificadores públicos del GTFS de TransMilenio (verificados nov-2026).",
+  "rutas": [
+    {"route_id": "14053", "nombre": "C15", "tipo": "troncal"},
+    {"route_id": "14054", "nombre": "H15", "tipo": "troncal"},
+    {"route_id": "14047", "nombre": "7", "tipo": "troncal", "hacia": "Polo"},
+    {"route_id": "14048", "nombre": "7", "tipo": "troncal", "hacia": "Portal Suba"},
+    {"route_id": "14034", "nombre": "MC84", "tipo": "dual"},
+    {"route_id": "13939", "nombre": "D81", "tipo": "dual"},
+    {"route_id": "14084", "nombre": "D81", "tipo": "dual"}
+  ]
+}

@@ -1,0 +1,62 @@
+# Registro continuo para calibrar (datos públicos de buses; nada personal).
+# Solo arranca por horario o a mano: nadie externo puede ejecutarlo.
+name: registro
+
+on:
+  schedule:
+    # Hora Bogotá = UTC-5. Turnos: 4:50, 10:20, 15:50 y 21:20.
+    - cron: "50 9 * * *"
+    - cron: "20 15 * * *"
+    - cron: "50 20 * * *"
+    - cron: "20 2 * * *"
+  workflow_dispatch:
+    inputs:
+      minutos:
+        description: "Duración fija en minutos (vacío = hasta el siguiente turno)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: registro
+  cancel-in-progress: false
+
+jobs:
+  registrar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Probar acceso a TransMilenio
+        run: |
+          curl -sS -o /dev/null -w "positions.pb -> HTTP %{http_code}, %{size_download} bytes, %{time_total}s\n" \
+            -A "tm-horarios/1.0" https://gtfs.transmilenio.gov.co/positions.pb
+
+      - name: Registrar posiciones
+        env:
+          MINUTOS: ${{ inputs.minutos }}
+        run: |
+          if [ -n "$MINUTOS" ]; then
+            python3 vigia/registrador.py --minutos "$MINUTOS"
+          else
+            python3 vigia/registrador.py
+          fi
+
+      - name: Guardar en el repositorio
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add datos/
+          if git diff --cached --quiet; then echo "Sin datos nuevos"; exit 0; fi
+          git commit -q -m "Registro $(TZ=America/Bogota date +'%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            sleep 10
+          done
+          exit 1
