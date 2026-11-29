@@ -1,4 +1,4 @@
-"""Registrador continuo para calibrar: cada ~30 s lee las posiciones en vivo y anota
+"""Registrador para calibrar: en las ventanas de registro, cada ~20 s lee las posiciones en vivo y anota
 cuándo cada bus de las rutas de interés cruza cada tramo de 500 m de su recorrido.
 
 Salida (datos públicos, sin nada personal): datos/pasos/AAAA-MM-DD/HHMMSS.csv.gz
@@ -25,22 +25,31 @@ MAX_SEP = 120.0        # m: distancia máxima del bus al recorrido para aceptarl
 MAX_DT = 240           # s: entre dos posiciones del mismo bus
 MAX_V = 22.0           # m/s (~80 km/h): por encima, salto de GPS
 MAX_EDAD = 600         # s: posiciones más viejas se ignoran (buses "fantasma")
-# Turnos del día (hora local). Cada corrida termina antes del siguiente turno.
-TURNOS = [(4, 50), (10, 20), (15, 50), (21, 20)]
-FIN_DIA = (23, 40)
+# Ventanas de registro (hora Bogotá, lunes a viernes; el workflow decide los días).
+VENTANAS = [((5, 0), (9, 0)), ((15, 30), (21, 0))]
+ANTES = 45  # min: se acepta arrancar hasta 45 min antes de la ventana (GitHub a veces arranca tarde o temprano)
 
 
 def fin_de_corrida(ahora, minutos=None):
+    """Hora de terminar: el fin de la ventana actual (o la próxima, si empieza pronto). Si no hay, devuelve `ahora`."""
     if minutos:
         return ahora + dt.timedelta(minutes=minutos)
-    if ahora.time() < dt.time(4, 0):
-        return ahora  # antes del servicio
     hoy = ahora.date()
-    marcas = [dt.datetime.combine(hoy, dt.time(h, m), BOGOTA) for h, m in TURNOS[1:] + [FIN_DIA]]
-    for m in marcas:
-        if m - dt.timedelta(minutes=10) > ahora:
-            return min(m - dt.timedelta(minutes=3), ahora + dt.timedelta(minutes=345))
-    return ahora  # fuera de servicio
+    for (h0, m0), (h1, m1) in VENTANAS:
+        ini = dt.datetime.combine(hoy, dt.time(h0, m0), BOGOTA)
+        fin = dt.datetime.combine(hoy, dt.time(h1, m1), BOGOTA)
+        if ini - dt.timedelta(minutes=ANTES) <= ahora < fin:
+            return min(fin, ahora + dt.timedelta(minutes=345))
+    return ahora
+
+
+def inicio_de_ventana(ahora):
+    hoy = ahora.date()
+    for (h0, m0), (h1, m1) in VENTANAS:
+        ini = dt.datetime.combine(hoy, dt.time(h0, m0), BOGOTA)
+        if ini - dt.timedelta(minutes=ANTES) <= ahora < ini:
+            return ini
+    return ahora
 
 
 class Registro:
@@ -105,7 +114,7 @@ class Registro:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--minutos", type=float, help="duración fija (pruebas); por defecto, hasta el siguiente turno")
-    ap.add_argument("--cada", type=int, default=30, help="segundos entre lecturas")
+    ap.add_argument("--cada", type=int, default=20, help="segundos entre lecturas")
     ap.add_argument("--feed", default="posiciones", help="URL o archivo .pb (pruebas)")
     ap.add_argument("--gtfs", help="GTFS.zip local (pruebas)")
     args = ap.parse_args()
@@ -126,6 +135,12 @@ def main():
     if fin <= inicio:
         print("Fuera del horario de servicio; nada que hacer.")
         return
+    if not args.minutos:
+        espera = (inicio_de_ventana(inicio) - inicio).total_seconds()
+        if espera > 0:
+            print(f"Espero {espera / 60:.0f} min al inicio de la ventana")
+            time.sleep(espera)
+            inicio = dt.datetime.now(BOGOTA)
     print(f"Registro de {inicio:%H:%M} a {fin:%H:%M} (hora Bogotá), cada {args.cada} s")
     reg = Registro(red)
     lecturas = errores = 0

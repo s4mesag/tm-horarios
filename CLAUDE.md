@@ -40,16 +40,18 @@ Prueba en vivo (27-nov-2026, ~19:43): predicción a 23 min con error ≈ 1 min.
 ## Qué hay en el repositorio
 - `vigia/gtfsrt.py`: decodificador GTFS-RT sin dependencias.
 - `vigia/recorridos.py`: shapes de las rutas de `vigia/rutas.json` (caché en `datos/recorridos.json`) y proyección de puntos.
-- `vigia/registrador.py`: lee posiciones cada 30 s y guarda cada cruce de tramo de 500 m en `datos/pasos/AAAA-MM-DD/HHMMSS.csv.gz` (`t, route, shape, veh, tramo_m, v_ms`).
-- `.github/workflows/registro.yml`: corre el registrador todo el día en 4 turnos (4:50, 10:20, 15:50, 21:20 hora Bogotá) y guarda los datos.
+- `vigia/registrador.py`: lee posiciones cada 20 s (el feed se actualiza cada ~26 s) y guarda cada cruce de tramo de 500 m en `datos/pasos/AAAA-MM-DD/HHMMSS.csv.gz` (`t, route, shape, veh, tramo_m, v_ms`).
+- `.github/workflows/registro.yml`: corre el registrador de lunes a viernes en dos ventanas (5:00–9:00 y 15:30–21:00, hora Bogotá) y guarda los datos. Se limitó a propósito: los términos de GitHub piden que Actions se use para el proyecto, no como servidor de propósito general.
 
 ## Arquitectura prevista (costo cero)
-- **Registro** (hecho): GitHub Actions, todo el día.
+- **Registro** (hecho): GitHub Actions, ventanas de lunes a viernes.
 - **Vigilante con avisos**: GitHub Actions + ntfy (tema en secret), activado por horario o a mano.
 - **Puente**: Cloudflare Worker gratuito que solo reenvía los 3 `.pb`, con CORS restringido al origen de la app.
 - **App web** (GitHub Pages, instalable en iPhone): opciones con tiempos; GPS para la caminata.
 
+## Hecho
+- GitHub Actions sí lee los feeds de TransMilenio (prueba 28-nov-2026: HTTP 200, 16 lecturas, 228 cruces de las 6 rutas).
+
 ## Pendientes
-- Confirmar que GitHub Actions (fuera de Colombia) puede leer los feeds.
 - Tablas de calibración a partir de `datos/pasos` y medición del error.
 - Vigilante con avisos, puente Cloudflare, app web, transbordos y alternativas.

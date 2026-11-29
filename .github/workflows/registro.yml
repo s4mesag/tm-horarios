@@ -1,14 +1,13 @@
-# Registro continuo para calibrar (datos públicos de buses; nada personal).
+# Registro para calibrar (datos públicos de buses; nada personal).
 # Solo arranca por horario o a mano: nadie externo puede ejecutarlo.
 name: registro
 
 on:
   schedule:
-    # Hora Bogotá = UTC-5. Turnos: 4:50, 10:20, 15:50 y 21:20.
-    - cron: "50 9 * * *"
-    - cron: "20 15 * * *"
-    - cron: "50 20 * * *"
-    - cron: "20 2 * * *"
+    # Hora Bogotá = UTC-5. Lunes a viernes: ventanas 5:00-9:00 y 15:30-21:00.
+    # Arranca unos minutos antes; el registrador espera al inicio de la ventana.
+    - cron: "40 9 * * 1-5"
+    - cron: "20 20 * * 1-5"
   workflow_dispatch:
     inputs:
       minutos:
@@ -26,7 +25,7 @@ concurrency:
 jobs:
   registrar:
     runs-on: ubuntu-latest
-    timeout-minutes: 355
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
         with:
