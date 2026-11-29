@@ -189,7 +189,7 @@ def decodificar(buf):
 
 
 def descargar(url, timeout=20):
-    req = urllib.request.Request(url, headers={"User-Agent": "tm-horarios/1.0 (+github.com/samesag/tm-horarios)"})
+    req = urllib.request.Request(url, headers={"User-Agent": "tm-horarios/1.0 (+github.com/s4mesag/tm-horarios)"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 
