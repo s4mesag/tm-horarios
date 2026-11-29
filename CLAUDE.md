@@ -42,7 +42,11 @@ Prueba en vivo (27-nov-2026, ~19:43): predicción a 23 min con error ≈ 1 min.
 - `vigia/recorridos.py`: shapes de las rutas de `vigia/rutas.json` (caché en `datos/recorridos.json`) y proyección de puntos.
 - `vigia/registrador.py`: lee posiciones cada 20 s (el feed se actualiza cada ~26 s) y guarda cada cruce de tramo de 500 m en `datos/pasos/AAAA-MM-DD/HHMMSS.csv.gz` (`t, route, shape, veh, tramo_m, v_ms`).
 - `vigia/vigilante.py`: vigilante con avisos por ntfy. Viajes en el secret `VIAJES` (JSON) y tema en `NTFY_TEMA`. Velocidad = mediana de las muestras de los últimos 15 min aguas arriba (8–30 km/h). Solo imprime conteos (los logs de Actions son públicos); `--ver` y `--simular` son para uso local.
-- `.github/workflows/vigilante.yml`: vigilante a mano (`workflow_dispatch`: minutos, todos, prueba). «prueba» envía un aviso de prueba que dice cuántos viajes leyó de `VIAJES`, y falla si falta `NTFY_TEMA`.
+  - Modo `preguntar` (por defecto): una pregunta «¿vas hoy?» al inicio de la ventana con botones ntfy (acción `http`) *Avísame ya* / *En 20 min* / *Hoy no*; sin respuesta, silencio. Con respuesta: confirmación + «sal en N min» + «sal ya» (máx. 4) y se cierra el viaje del día.
+  - Tema de control `NTFY_TEMA-ctl`: los botones publican ahí `"<n> ahora"`, `"<n> 20"`, `"<n> no"` (n = número del viaje, 1…); el vigilante anota `"<n> pregunta"` y `"<n> listo"` y lo consulta cada 30 s (`?poll=1&since=<medianoche>`), así sobrevive a reinicios. `"0 prueba"` es el botón de la prueba.
+  - Modo `siempre`: el comportamiento anterior (un aviso por bus en toda la ventana).
+  - Corrida a mano (`vigilante.yml`) = «Avísame ya» sin preguntar.
+- `.github/workflows/vigilante.yml`: vigilante a mano (`workflow_dispatch`: minutos, todos, prueba). «prueba» envía un aviso con un botón, dice cuántos viajes leyó de `VIAJES`, espera 3 min a que se toque el botón y confirma; falla si falta `NTFY_TEMA`.
 - `.github/workflows/registro.yml`: corre el registrador de lunes a viernes en dos ventanas (5:00–9:00 y 15:30–21:00, hora Bogotá) y guarda los datos. Se limitó a propósito: los términos de GitHub piden que Actions se use para el proyecto, no como servidor de propósito general.
 
 ## Arquitectura prevista (costo cero)
@@ -56,11 +60,12 @@ Prueba en vivo (27-nov-2026, ~19:43): predicción a 23 min con error ≈ 1 min.
 - Vigilante probado en local el 28-nov-2026 (sábado, ~22:40, avisos simulados): detecta buses y avisa; con pocos buses la velocidad saltaba, por eso se usa la mediana de 15 min.
 - El repositorio se movió a `s4mesag/tm-horarios` (29-nov-2026; User-Agent actualizado).
 - Texto para los secrets `NTFY_TEMA` y `VIAJES` entregado al usuario (2 viajes, de lunes a viernes, dentro de las ventanas de registro). Sus valores **no** se escriben aquí.
-- Primera corrida de «prueba» del vigilante en Actions: 28-nov-2026 ~23:00, éxito. Esa versión no comprobaba los secrets: falta confirmar que estén puestos.
+- Primera corrida de «prueba» del vigilante en Actions: 28-nov-2026 ~23:00. El usuario confirmó (29-nov) que la notificación le llegó a su iPhone: `NTFY_TEMA` está bien puesto.
+- El usuario **no va a la oficina todos los días** y no quiere avalancha de avisos → modo `preguntar` (29-nov-2026). Probado con simulación (sin respuesta / ya / en 20 / hoy no / reinicio) y lectura real del tema de control en ntfy.sh con un tema desechable.
 - Datos de calibración hasta ahora: solo `datos/pasos/2026-11-28` (228 cruces, un sábado de noche): no alcanza para calibrar.
 
 ## Pendientes (en orden)
-1. Usuario: confirmar que el aviso de prueba llegó al celular; volver a correr «prueba» para ver «Viajes leídos: 2».
-2. Lunes 30-nov-2026: primer día real (registro 5:00–9:00 y 15:30–21:00). Revisar que las corridas terminen bien (`avisos=N` en el log), que lleguen los avisos y si son demasiados (hoy: uno por bus en toda la ventana).
+1. Usuario: correr «prueba» otra vez para ver «Viajes leídos: 2» y, sobre todo, **si los botones de ntfy aparecen y funcionan en iPhone** (la doc de ntfy no lo aclara). Si no funcionan: alternativa con un Atajo de iPhone que publique en `NTFY_TEMA-ctl`.
+2. Lunes 30-nov-2026: primer día real (registro 5:00–9:00 y 15:30–21:00). Revisar que las corridas terminen bien (`avisos=N` en el log), que llegue la pregunta y que, al tocar un botón, los avisos coincidan con el bus real.
 3. Tras ~1 semana de lunes a viernes: tablas de calibración por tramo de 500 m, día y franja a partir de `datos/pasos`; medir el error de la ETA (predecir con la posición de un bus y comparar con su cruce real por la parada); usarlas en el vigilante.
-- Puente Cloudflare, app web, transbordos y alternativas.
+4. Puente Cloudflare, app web, transbordos y alternativas. La app también debe partir de «hoy voy / hoy no» (el usuario no viaja todos los días): por defecto silencio, y opciones solo cuando él dice que sale.

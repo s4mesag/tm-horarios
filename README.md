@@ -20,8 +20,12 @@ El vigilante estima cuándo llega cada bus a tu parada y te avisa cuándo salir.
 }]}
 ```
 
-`dias`: 1 = lunes … 7 = domingo. `rutas`: `route_id` que deben estar en `vigia/rutas.json`. Llega un aviso «sal en N min» cuando falten `aviso_min` minutos para salir y, si `sal_ya` es `true`, otro «sal ya» en el momento de salir.
+`dias`: 1 = lunes … 7 = domingo. `rutas`: `route_id` que deben estar en `vigia/rutas.json`.
 
-**Cuándo corre:** de lunes a viernes, dentro del workflow `registro` (5:00–9:00 y 15:30–21:00, hora Bogotá); tu ventana `desde`–`hasta` debe caer ahí. En otro momento se lanza a mano el workflow `vigilante` (Actions → vigilante → Run workflow; también desde la app de GitHub). La opción «prueba» solo envía un aviso de prueba.
+**Cómo avisa (modo `preguntar`, el de siempre):** al empezar tu horario llega **una** pregunta «¿vas hoy?» con tres botones: *Avísame ya*, *En 20 min* y *Hoy no*. Si no tocas nada, no llega nada más (útil los días que no vas). Si pides aviso, llegan como mucho: una confirmación con el bus que alcanzas, «sal en N min» (`aviso_min` antes) y, si `sal_ya` es `true`, «sal ya». Ahí termina ese viaje del día. Con `"modo": "siempre"` vuelve el comportamiento anterior: un aviso por bus durante toda la ventana.
+
+Los botones publican en un tema de control (`NTFY_TEMA` + `-ctl`). Si tu celular no muestra los botones, puedes publicar ahí de otra forma, por ejemplo con un Atajo de iPhone que haga POST a `https://ntfy.sh/<tu tema>-ctl` con el texto `1 ahora`, `1 20` o `1 no` (1 = número del viaje en la lista).
+
+**Cuándo corre:** de lunes a viernes, dentro del workflow `registro` (5:00–9:00 y 15:30–21:00, hora Bogotá); tu ventana `desde`–`hasta` debe caer ahí. En otro momento se lanza a mano el workflow `vigilante` (Actions → vigilante → Run workflow; también desde la app de GitHub): lanzarlo equivale a tocar «Avísame ya». La opción «prueba» envía un aviso de prueba con un botón y confirma si lo tocaste.
 
 Prueba local sin enviar nada: `python vigia/vigilante.py --viajes viajes.local.json --todos --simular --ver` (los archivos `viajes*.json` están en `.gitignore`).

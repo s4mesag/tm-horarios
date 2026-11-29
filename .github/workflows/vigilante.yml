@@ -1,5 +1,6 @@
-# Vigilante a mano (fines de semana u horas fuera de las ventanas de registro).
-# De lunes a viernes, en 5:00-9:00 y 15:30-21:00, el vigilante ya corre dentro del workflow "registro".
+# Vigilante a mano. Lanzarlo equivale a tocar «Avísame ya»: avisa para el próximo bus que alcances
+# del viaje cuyo horario está en curso (o de todos, con «todos»). Útil en fin de semana o fuera de las ventanas.
+# De lunes a viernes, en 5:00-9:00 y 15:30-21:00, el vigilante ya corre dentro del workflow "registro" (modo preguntar).
 # Los viajes (VIAJES) y el tema de ntfy (NTFY_TEMA) viven en GitHub Secrets; el log solo muestra conteos.
 name: vigilante
 
@@ -11,11 +12,11 @@ on:
         required: false
         default: "60"
       todos:
-        description: "Vigilar todos los viajes sin mirar día ni horario"
+        description: "Todos los viajes, sin mirar día ni horario (para pruebas)"
         type: boolean
         default: false
       prueba:
-        description: "Solo enviar un aviso de prueba"
+        description: "Solo un aviso de prueba con botón (espera 3 min a que lo toques)"
         type: boolean
         default: false
 
