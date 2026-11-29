@@ -66,10 +66,10 @@ Prueba en vivo (27-nov-2026, ~19:43): predicción a 23 min con error ≈ 1 min.
 - Texto para los secrets `NTFY_TEMA` y `VIAJES` entregado al usuario (2 viajes, de lunes a viernes, dentro de las ventanas de registro). Sus valores **no** se escriben aquí.
 - Primera corrida de «prueba» del vigilante en Actions: 28-nov-2026 ~23:00. El usuario confirmó (29-nov) que la notificación le llegó a su iPhone: `NTFY_TEMA` está bien puesto.
 - El usuario **no va a la oficina todos los días** y no quiere avalancha de avisos → modo `preguntar` (29-nov-2026). Probado con simulación (sin respuesta / ya / en 20 / hoy no / reinicio) y lectura real del tema de control en ntfy.sh con un tema desechable.
+- **Botones ntfy (acción `http`) funcionan en el iPhone del usuario** (29-nov-2026, corrida 46294703598: el usuario vio y tocó el botón; la prueba terminó a los 20 s, o sea que recibió «0 prueba» del tema de control). No hace falta el Atajo de iPhone.
 - Datos de calibración hasta ahora: solo `datos/pasos/2026-11-28` (228 cruces, un sábado de noche): no alcanza para calibrar.
 
 ## Pendientes (en orden)
-1. Usuario: correr «prueba» otra vez para ver «Viajes leídos: 2» y, sobre todo, **si los botones de ntfy aparecen y funcionan en iPhone** (la doc de ntfy no lo aclara). Si no funcionan: alternativa con un Atajo de iPhone que publique en `NTFY_TEMA-ctl`.
-2. Lunes 30-nov-2026: primer día real (registro 5:00–9:00 y 15:30–21:00). Revisar que las corridas terminen bien (`avisos=N` en el log), que llegue la pregunta y que, al tocar un botón, los avisos coincidan con el bus real.
-3. Tras ~1 semana de lunes a viernes: tablas de calibración por tramo de 500 m, día y franja a partir de `datos/pasos`; medir el error de la ETA (predecir con la posición de un bus y comparar con su cruce real por la parada); usarlas en el vigilante.
-4. Puente Cloudflare, app web, transbordos y alternativas. La app también debe partir de «hoy voy / hoy no» (el usuario no viaja todos los días): por defecto silencio, y opciones solo cuando él dice que sale.
+1. Lunes 30-nov-2026: primer día real (registro 5:00–9:00 y 15:30–21:00). Revisar que las corridas terminen bien (`avisos=N` en el log), que llegue la pregunta y que, al tocar un botón, los avisos coincidan con el bus real.
+2. Tras ~1 semana de lunes a viernes: tablas de calibración por tramo de 500 m, día y franja a partir de `datos/pasos`; medir el error de la ETA (predecir con la posición de un bus y comparar con su cruce real por la parada); usarlas en el vigilante.
+3. Puente Cloudflare, app web, transbordos y alternativas. La app también debe partir de «hoy voy / hoy no» (el usuario no viaja todos los días): por defecto silencio, y opciones solo cuando él dice que sale.
