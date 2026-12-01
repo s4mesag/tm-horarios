@@ -283,7 +283,7 @@ class Vigilante:
             n = i + 1
             self.av.enviar(f"{v['nombre']}: ¿vas hoy?",
                            "Toca un botón cuando vayas a salir y te digo a qué hora salir. Si no tocas nada, no te aviso.",
-                           botones=[("Avísame ya", f"{n} ahora"), ("En 20 min", f"{n} 20"), ("Hoy no", f"{n} no")])
+                           prioridad=4, botones=[("Avísame ya", f"{n} ahora"), ("En 20 min", f"{n} 20"), ("Hoy no", f"{n} no")])
             self.av.control(f"{n} pregunta")
             return
         if e["estado"] != "activo" or not self.activo(v, ahora, extra=EXTRA_FIN):
@@ -314,7 +314,7 @@ class Vigilante:
             msg = f"{self._ruta(r)} llega a la parada ~{llega:%H:%M} (en {round(eta / 60)} min)."
             if len(cands) > 1:
                 msg += f" Siguiente: {self._ruta(cands[1][1])} ~{ahora + dt.timedelta(seconds=cands[1][0]):%H:%M}."
-        if not self.av.enviar(titulo, msg, prioridad=4 if tipo == "ya" else 3):
+        if not self.av.enviar(titulo, msg, prioridad={"ya": 5, "aviso": 4}.get(tipo, 3)):
             return
         st["n"] += 1
         st["conf"] = True

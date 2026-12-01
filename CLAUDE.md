@@ -67,9 +67,14 @@ Prueba en vivo (27-nov-2026, ~19:43): predicción a 23 min con error ≈ 1 min.
 - Primera corrida de «prueba» del vigilante en Actions: 28-nov-2026 ~23:00. El usuario confirmó (29-nov) que la notificación le llegó a su iPhone: `NTFY_TEMA` está bien puesto.
 - El usuario **no va a la oficina todos los días** y no quiere avalancha de avisos → modo `preguntar` (29-nov-2026). Probado con simulación (sin respuesta / ya / en 20 / hoy no / reinicio) y lectura real del tema de control en ntfy.sh con un tema desechable.
 - **Botones ntfy (acción `http`) funcionan en el iPhone del usuario** (29-nov-2026, corrida 46294703598: el usuario vio y tocó el botón; la prueba terminó a los 20 s, o sea que recibió «0 prueba» del tema de control). No hace falta el Atajo de iPhone.
-- Datos de calibración hasta ahora: solo `datos/pasos/2026-11-28` (228 cruces, un sábado de noche): no alcanza para calibrar.
+- Primeros días reales (revisión del 1-dic-2026):
+  - Lun 30-nov mañana: **GitHub no arrancó el registro**. Lun 30-nov tarde: arrancó a las 17:53 (2 h 30 tarde); 9.937 cruces 17:51–20:58.
+  - Mar 1-dic mañana: arrancó 4:24, 14.242 cruces 4:59–8:58 de las 7 rutas. A las 6:20:00 se publicó la pregunta «¿vas hoy?» con sus 3 botones (verificado en el tema de ntfy), pero no se tocó ningún botón → no hubo más avisos (comportamiento esperado). El usuario dice que «no funcionan las notificaciones en la mañana»: probablemente la vio en silencio o no la vio (prioridad 3).
+  - Cambios: arranques de respaldo en `registro.yml` (4 en la mañana, 4 en la tarde, minutos impares) y prioridad alta: pregunta y «sal en N» = 4, «sal ya» = 5 (en iPhone, 4–5 son urgentes).
+  - Si los retrasos de GitHub siguen: disparar `workflow_dispatch` desde un Cron Trigger de Cloudflare Workers (gratis), que es puntual.
+- Para revisar sin `gh` (no está instalado): la API pública `https://api.github.com/repos/s4mesag/tm-horarios/actions/runs` muestra corridas y pasos (los logs piden autenticación). Los temas de ntfy se pueden consultar con `?poll=1&since=<epoch>` (caché de ~12 h).
 
 ## Pendientes (en orden)
-1. Lunes 30-nov-2026: primer día real (registro 5:00–9:00 y 15:30–21:00). Revisar que las corridas terminen bien (`avisos=N` en el log), que llegue la pregunta y que, al tocar un botón, los avisos coincidan con el bus real.
+1. Confirmar con el usuario si ve la pregunta de las 6:20 / 16:40 (ahora con prioridad alta) y si entiende que hay que tocar un botón. Verificar que los arranques de respaldo funcionen (cada turno debe empezar antes de la ventana) y que, al tocar un botón, los avisos coincidan con el bus real.
 2. Tras ~1 semana de lunes a viernes: tablas de calibración por tramo de 500 m, día y franja a partir de `datos/pasos`; medir el error de la ETA (predecir con la posición de un bus y comparar con su cruce real por la parada); usarlas en el vigilante.
 3. Puente Cloudflare, app web, transbordos y alternativas. La app también debe partir de «hoy voy / hoy no» (el usuario no viaja todos los días): por defecto silencio, y opciones solo cuando él dice que sale.
