@@ -6,17 +6,21 @@ on:
   schedule:
     # Hora Bogotá = UTC-5. Lunes a viernes: ventanas 5:00-9:00 y 15:30-21:00.
     # Arranca unos minutos antes; el registrador espera al inicio de la ventana.
-    # GitHub no garantiza los horarios (30-nov-2026: la mañana no arrancó y la tarde arrancó 2 h 30 tarde),
+    # GitHub no garantiza los horarios (30-nov: mañana sin arrancar y tarde 2 h 30 tarde; 1-dic: tarde sin ninguna corrida),
     # así que hay arranques de respaldo. Si ya hay uno corriendo, el respaldo espera en cola (concurrency)
     # y al terminar la ventana sale sin hacer nada. Minutos impares para evitar la hora en punto (más carga).
-    - cron: "37 9 * * 1-5"    # 4:37
-    - cron: "7 10 * * 1-5"    # 5:07 respaldo
-    - cron: "37 10 * * 1-5"   # 5:37 respaldo
-    - cron: "7 11 * * 1-5"    # 6:07 respaldo
+    - cron: "17 9 * * 1-5"    # 4:17 (primer intento aceptado: la ventana admite arrancar 45 min antes)
+    - cron: "47 9 * * 1-5"    # 4:47
+    - cron: "17 10 * * 1-5"   # 5:17 respaldo
+    - cron: "47 10 * * 1-5"   # 5:47 respaldo
+    - cron: "17 11 * * 1-5"   # 6:17 respaldo
+    - cron: "47 11 * * 1-5"   # 6:47 respaldo
     - cron: "17 20 * * 1-5"   # 15:17
-    - cron: "47 20 * * 1-5"   # 15:47 respaldo
+    - cron: "47 20 * * 1-5"   # 15:47
     - cron: "17 21 * * 1-5"   # 16:17 respaldo
     - cron: "47 21 * * 1-5"   # 16:47 respaldo
+    - cron: "17 22 * * 1-5"   # 17:17 respaldo
+    - cron: "47 22 * * 1-5"   # 17:47 respaldo
   workflow_dispatch:
     inputs:
       minutos:
