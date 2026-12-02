@@ -3,3 +3,5 @@ __pycache__/
 # Viajes personales para pruebas locales: nunca al repositorio
 viajes*.json
 !viajes.ejemplo.json
+# Permisos locales de Claude Code: personales, nunca al repositorio
+.claude/settings.local.json
