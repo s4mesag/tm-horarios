@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>¿Cuándo salgo?</title>
+<meta name="description" content="Cuándo salir hacia tu estación de TransMilenio para no esperar el bus.">
+<meta name="theme-color" content="#b3001b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cuándo salgo">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icono-180.png">
+<style>
+:root {
+  --fondo: #f4f4f6; --tarjeta: #ffffff; --texto: #16161a; --suave: #6b6b76; --borde: #e3e3e8;
+  --marca: #b3001b; --marca-texto: #ffffff; --ok: #0b7a3e; --ok-fondo: #e3f5ea; --ya: #b45309; --ya-fondo: #fdf0dc;
+  --tarde: #9b9ba5; --tarde-fondo: #efeff2; --sombra: 0 1px 2px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #0f0f12; --tarjeta: #1b1b20; --texto: #f1f1f4; --suave: #a0a0ab; --borde: #2c2c34;
+    --marca: #e0283f; --ok: #4ade80; --ok-fondo: #0f2a1a; --ya: #fbbf24; --ya-fondo: #2e2310;
+    --tarde: #6b6b76; --tarde-fondo: #1f1f25; --sombra: none;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--fondo); color: var(--texto); }
+body { font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; }
+header { display: flex; align-items: center; justify-content: space-between; padding: 14px 0 6px; }
+h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
+.estado { font-size: 13px; color: var(--suave); min-height: 18px; margin-bottom: 10px; }
+.estado.error { color: var(--marca); }
+button { font: inherit; border: 0; border-radius: 12px; padding: 10px 14px; cursor: pointer; }
+.btn { background: var(--marca); color: var(--marca-texto); font-weight: 600; }
+.btn2 { background: var(--tarjeta); color: var(--texto); border: 1px solid var(--borde); }
+.icono { background: transparent; color: var(--texto); padding: 8px; font-size: 22px; line-height: 1; }
+.tarjeta { background: var(--tarjeta); border-radius: 16px; box-shadow: var(--sombra); border: 1px solid var(--borde);
+  padding: 14px; margin-bottom: 14px; }
+.tarjeta h2 { font-size: 18px; margin: 0; }
+.sub { color: var(--suave); font-size: 13px; margin: 2px 0 10px; }
+.fila { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 10px 0;
+  border-top: 1px solid var(--borde); }
+.ruta { font-weight: 800; background: var(--marca); color: #fff; border-radius: 8px; padding: 3px 8px; font-size: 15px;
+  min-width: 46px; text-align: center; }
+.bus { font-size: 13px; color: var(--suave); }
+.llega { font-size: 15px; }
+.salir { text-align: right; font-weight: 700; border-radius: 10px; padding: 6px 10px; white-space: nowrap; }
+.salir.ok { background: var(--ok-fondo); color: var(--ok); }
+.salir.ya { background: var(--ya-fondo); color: var(--ya); }
+.salir.tarde { background: var(--tarde-fondo); color: var(--tarde); font-weight: 500; }
+.acciones { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.acciones button { flex: 1 1 auto; }
+.vacio { color: var(--suave); padding: 10px 0; border-top: 1px solid var(--borde); font-size: 14px; }
+.nota { font-size: 12px; color: var(--suave); margin-top: 8px; }
+dialog { border: 0; border-radius: 18px; padding: 0; width: min(520px, calc(100vw - 24px)); background: var(--tarjeta);
+  color: var(--texto); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+dialog form { padding: 18px; }
+dialog h3 { margin: 0 0 12px; }
+label { display: block; font-size: 13px; color: var(--suave); margin: 12px 0 4px; }
+input, select, textarea { font: inherit; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--borde);
+  background: var(--fondo); color: var(--texto); }
+.dos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.checks label { display: flex; gap: 10px; align-items: center; color: var(--texto); font-size: 15px; margin: 6px 0; }
+.checks input { width: auto; }
+.pie { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
+.peligro { color: var(--marca); background: transparent; margin-right: auto; padding-left: 0; }
+#salida { position: fixed; inset: 0; background: var(--fondo); z-index: 10; display: none; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; padding: 24px; }
+#salida.visible { display: flex; }
+#salida .grande { font-size: 84px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+#salida .que { font-size: 20px; margin: 8px 0 28px; }
+.aviso { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); background: var(--texto);
+  color: var(--fondo); border-radius: 12px; padding: 12px 14px; font-size: 14px; display: none; z-index: 20; }
+.aviso.visible { display: block; }
+.bienvenida p { margin: 6px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>¿Cuándo salgo?</h1>
+  <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙︎</button>
+</header>
+<div class="estado" id="estado">Cargando…</div>
+<main id="viajes"></main>
+<button class="btn" id="btn-nuevo" style="width:100%">+ Agregar viaje</button>
+<p class="nota">Tus viajes se guardan solo en este celular. Los tiempos se calculan con la posición en vivo de los buses
+  (datos abiertos de TRANSMILENIO S.A.) y lo que tardaron en días anteriores.</p>
+
+<dialog id="dlg-viaje"><form method="dialog" id="form-viaje">
+  <h3 id="titulo-viaje">Nuevo viaje</h3>
+  <label for="v-nombre">Nombre</label>
+  <input id="v-nombre" placeholder="Ida, Regreso…" maxlength="30" required>
+  <label for="v-parada">Estación o paradero donde tomas el bus</label>
+  <input id="v-parada" list="lista-paradas" placeholder="Escribe para buscar" autocomplete="off" required>
+  <datalist id="lista-paradas"></datalist>
+  <label>Rutas que te sirven</label>
+  <div class="checks" id="v-rutas"><span class="nota">Elige primero la estación.</span></div>
+  <div class="dos">
+    <div><label for="v-caminata">Caminata (min)</label><input id="v-caminata" type="number" min="0" max="90" value="8" required></div>
+    <div><label for="v-acceso">Entrar a la estación (min)</label><input id="v-acceso" type="number" min="0" max="15" value="2"></div>
+  </div>
+  <div class="dos">
+    <div><label for="v-colchon">Colchón (min)</label><input id="v-colchon" type="number" min="0" max="15" value="1"></div>
+    <div><label for="v-aviso">Avisarme antes (min)</label><input id="v-aviso" type="number" min="1" max="20" value="5"></div>
+  </div>
+  <div class="pie">
+    <button type="button" class="peligro" id="v-borrar">Borrar</button>
+    <button type="button" class="btn2" id="v-cancelar">Cancelar</button>
+    <button class="btn" id="v-guardar">Guardar</button>
+  </div>
+</form></dialog>
+
+<dialog id="dlg-ajustes"><form method="dialog" id="form-ajustes">
+  <h3>Ajustes</h3>
+  <label for="a-puente">Dirección del puente (Cloudflare Worker)</label>
+  <input id="a-puente" placeholder="https://tm-horarios.tu-usuario.workers.dev" inputmode="url">
+  <label for="a-tema">Tema de avisos en ntfy (el mismo de la app ntfy)</label>
+  <input id="a-tema" placeholder="tm-aviso-…" autocomplete="off">
+  <p class="nota">Con el tema puesto, «Avísame» te manda notificaciones aunque cierres esta app (lun–vie 5:00–9:00 y
+    15:30–21:00, cuando corre el vigilante). Fuera de ese horario usa «Ya me alisto» con la app abierta.</p>
+  <div class="acciones"><button type="button" class="btn2" id="a-probar">Probar notificación</button></div>
+  <label for="a-copia">Copia de seguridad de tus viajes (cópiala o pega una para restaurar)</label>
+  <textarea id="a-copia" rows="3"></textarea>
+  <div class="pie">
+    <button type="button" class="btn2" id="a-restaurar">Restaurar copia</button>
+    <button class="btn" id="a-guardar">Guardar</button>
+  </div>
+</form></dialog>
+
+<section id="salida" aria-live="polite">
+  <div class="que" id="salida-titulo"></div>
+  <div class="grande" id="salida-cuenta">--:--</div>
+  <div class="que" id="salida-detalle"></div>
+  <button class="btn" id="salida-cerrar">Cerrar</button>
+</section>
+<div class="aviso" id="aviso"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

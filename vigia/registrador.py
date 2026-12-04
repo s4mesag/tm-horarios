@@ -165,6 +165,10 @@ def main():
                     vig.revisar()
                 except Exception as e:  # el vigilante nunca frena el registro; sin detalles (log público)
                     print(f"[vigilante] error ({type(e).__name__})")
+                    try:
+                        vig.diag(f"error {type(e).__name__}")  # al tema de control (privado)
+                    except Exception:
+                        pass
         except Exception as e:
             errores += 1
             print(f"[error] {type(e).__name__}: {e}")

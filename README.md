@@ -29,3 +29,12 @@ Los botones publican en un tema de control (`NTFY_TEMA` + `-ctl`). Si tu celular
 **Cuándo corre:** de lunes a viernes, dentro del workflow `registro` (5:00–9:00 y 15:30–21:00, hora Bogotá); tu ventana `desde`–`hasta` debe caer ahí. En otro momento se lanza a mano el workflow `vigilante` (Actions → vigilante → Run workflow; también desde la app de GitHub): lanzarlo equivale a tocar «Avísame ya». La opción «prueba» envía un aviso de prueba con un botón y confirma si lo tocaste.
 
 Prueba local sin enviar nada: `python vigia/vigilante.py --viajes viajes.local.json --todos --simular --ver` (los archivos `viajes*.json` están en `.gitignore`).
+
+## App «¿Cuándo salgo?» (docs/)
+
+Página web instalable en el celular (GitHub Pages, carpeta `docs/`). Eliges tu estación o paradero, las rutas que te sirven y cuánto caminas; la app muestra los próximos buses que alcanzas, con su código, la hora de llegada y cuándo salir. Los viajes se guardan solo en tu celular.
+
+- **Ya me alisto**: cuenta regresiva en pantalla (la mantiene encendida y pita al momento de salir).
+- **Avísame**: te llegan notificaciones de ntfy aunque cierres la app (lun–vie 5:00–9:00 y 15:30–21:00).
+
+Necesita el puente de Cloudflare (`cloudflare/worker.js`), porque el navegador no puede leer el feed de TransMilenio directamente. Las estimaciones usan tiempos calibrados con los datos registrados (`vigia/calibracion.py`); su error se mide con `vigia/evaluar.py`.

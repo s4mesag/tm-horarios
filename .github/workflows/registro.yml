@@ -66,7 +66,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add datos/
+          python3 vigia/exportar_app.py --solo-calib || echo "No se pudo actualizar la calibración de la app"
+          git add datos/ docs/datos/calib.json
           if git diff --cached --quiet; then echo "Sin datos nuevos"; exit 0; fi
           git commit -q -m "Registro $(TZ=America/Bogota date +'%Y-%m-%d %H:%M')"
           for i in 1 2 3; do

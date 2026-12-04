@@ -1,0 +1,12 @@
+# Opcional: solo si se despliega con `npx wrangler deploy`. Desde el panel de Cloudflare no hace falta.
+name = "tm-horarios"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+ORIGEN = "https://s4mesag.github.io"
+REPO = "s4mesag/tm-horarios"
+# GH_TOKEN: secreto → `npx wrangler secret put GH_TOKEN` (nunca aquí)
+
+[triggers]
+crons = ["35 9 * * 1-5", "20 20 * * 1-5"]

@@ -20,6 +20,11 @@ Modos:
 Los botones publican en un tema de control (NTFY_TEMA + "-ctl"); el vigilante lo consulta cada 30 s.
 Sin botones (si el celular no los muestra) se puede publicar ahí de otra forma, p. ej. con un Atajo
 de iPhone: POST a https://ntfy.sh/<tema>-ctl con el texto "1 ahora", "1 20" o "1 no" (1 = número del viaje).
+
+Pedidos desde la app (docs/): JSON en el tema de control, con el viaje completo (no hace falta que esté en VIAJES):
+  {"cmd": "aviso", "nombre": "Ida", "parada": [lat, lon], "rutas": ["14054"], "margen_min": 13,
+   "aviso_min": 5, "en_min": 0}
+  {"cmd": "cancelar"}
 """
 import argparse
 import datetime as dt
@@ -32,6 +37,7 @@ import urllib.request
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
+import calibracion  # noqa: E402
 import gtfsrt  # noqa: E402
 import recorridos  # noqa: E402
 import registrador  # noqa: E402
@@ -45,6 +51,9 @@ VENTANA_V = 900                 # s: muestras de velocidad de los últimos 15 mi
 CADA_CTL = 30                   # s: cada cuánto se consulta el tema de control
 EXTRA_FIN = 45                  # min: tras pedir aviso se sigue vigilando hasta 45 min después de `hasta`
 MAX_POR_VIAJE = 4               # avisos como máximo cada vez que se pide aviso
+VIGENCIA_APP = 90 * 60          # s: un pedido desde la app vale 90 min (más el «en_min»)
+ESPERA_RECIBIDO = 40            # s: si tras pedir aviso no hay bus alcanzable, se confirma «recibido»
+CADA_DIAG = 600                 # s: como mucho un diagnóstico al tema de control cada 10 min
 
 
 def _hm(txt):
@@ -89,6 +98,7 @@ class Avisador:
         self.tema, self.servidor, self.simular = tema, servidor.rstrip("/"), simular
         self.enviados = 0
         self.ctl_local = []  # tema de control en memoria (simulación)
+        self.errores = []    # tipos de error de ntfy (para el diagnóstico privado)
 
     @property
     def local(self):
@@ -107,6 +117,7 @@ class Avisador:
                 return True
         except Exception as e:  # sin detalles: la URL lleva el tema
             print(f"[ntfy] no se pudo publicar ({type(e).__name__})")
+            self.errores.append(f"publicar:{type(e).__name__}")
             return False
 
     def enviar(self, titulo, mensaje, prioridad=3, botones=None):
@@ -141,6 +152,7 @@ class Avisador:
                 lineas = r.read().decode("utf-8", "replace").splitlines()
         except Exception as e:
             print(f"[ntfy] no se pudo leer el control ({type(e).__name__})")
+            self.errores.append(f"leer:{type(e).__name__}")
             return None
         out = []
         for ln in lineas:
@@ -149,7 +161,7 @@ class Avisador:
             except ValueError:
                 continue
             if m.get("event") == "message" and "message" in m:
-                out.append((int(m.get("time", 0)), str(m["message"]).strip().lower()))
+                out.append((int(m.get("time", 0)), str(m["message"]).strip()))
         return sorted(out)
 
 
@@ -163,23 +175,63 @@ class Vigilante:
         self.cmds, self._ult_ctl = [], 0.0
         self.pregunta_local = set()   # (viaje, fecha): pregunta ya enviada en esta corrida
         self.envios = {}              # (viaje, id de activación) -> {'conf', 'aviso', 'n', 'fin'}
+        self.app = {}                 # índice de viaje creado desde la app -> {'T', 'id', 'hasta'}
+        self._app_vistos = set()      # tiempos de pedidos de la app ya procesados
         self.s_parada = []   # por viaje: {shape: s de la parada}
         self.muestras = {}   # shape -> [(t, s, v)] de buses en movimiento
         self._visto = {}     # (route, veh) -> t de la última muestra tomada
+        self._ult_diag = 0.0
         red = registro.red
+        rutas = {r for v in viajes for r in v["rutas"]} | set(red["rutas"])
+        self.cal = calibracion.Calibracion.desde_pasos(os.path.join(registrador.RAIZ, "datos", "pasos"), rutas=rutas)
+        print(f"[vigilante] calibración: {len(self.cal.m)} tramos con datos")
         for v in viajes:
-            x, y = recorridos.a_xy(*v["parada"])
-            sp = {}
-            for r in v["rutas"]:
-                for sid in red["rutas"].get(r, {}).get("shapes", []):
-                    s, sep = registro.proy[sid].proyectar(x, y)
-                    if sep <= MAX_SEP_PARADA:
-                        sp[sid] = s
-            self.s_parada.append(sp)
+            self.s_parada.append(self._s_parada(v))
         faltan = sum(1 for v in viajes for r in v["rutas"] if r not in red["rutas"])
         sin_parada = sum(1 for sp in self.s_parada if not sp)
         print(f"[vigilante] {len(viajes)} viaje(s); rutas fuera de rutas.json: {faltan}; "
               f"viajes cuya parada no queda sobre ninguna ruta: {sin_parada}")
+
+    def _s_parada(self, v):
+        x, y = recorridos.a_xy(*v["parada"])
+        sp = {}
+        for r in v["rutas"]:
+            for sid in self.reg.red["rutas"].get(r, {}).get("shapes", []):
+                s, sep = self.reg.proy[sid].proyectar(x, y)
+                if sep <= MAX_SEP_PARADA:
+                    sp[sid] = s
+        return sp
+
+    def _pedidos_app(self, t):
+        """Crea o cancela viajes pedidos desde la app (JSON en el tema de control, solo de hoy)."""
+        hoy = dt.datetime.fromtimestamp(t, BOGOTA).date()
+        listos = {txt.split()[1] for _, txt in self.cmds if txt.startswith("app-listo ") and len(txt.split()) == 2}
+        for tc, txt in self.cmds:
+            if not txt.startswith("{") or tc in self._app_vistos or dt.datetime.fromtimestamp(tc, BOGOTA).date() != hoy:
+                continue
+            self._app_vistos.add(tc)
+            try:
+                d = json.loads(txt)
+                if d.get("cmd") == "cancelar":
+                    for e in self.app.values():
+                        if e["id"] < tc:
+                            e["hasta"] = 0
+                    continue
+                if d.get("cmd") != "aviso" or str(tc) in listos:
+                    continue
+                lat, lon = map(float, d["parada"])
+                v = {"nombre": str(d.get("nombre") or "Viaje")[:40], "dias": set(range(1, 8)), "desde": 0, "hasta": 1439,
+                     "parada": (lat, lon), "rutas": [str(r) for r in d["rutas"]][:6],
+                     "margen": 60 * float(d.get("margen_min", 8)), "aviso": 60 * float(d.get("aviso_min", 5)),
+                     "max_avisos": 3, "sal_ya": True, "modo": "app"}
+                T = tc + 60 * float(d.get("en_min", 0))
+            except (ValueError, KeyError, TypeError):
+                self.diag("pedido de la app inválido", t)
+                continue
+            self.viajes.append(v)
+            self.s_parada.append(self._s_parada(v))
+            self.app[len(self.viajes) - 1] = {"T": T, "id": tc, "hasta": T + VIGENCIA_APP}
+            print("[vigilante] pedido de aviso desde la app")
 
     def activo(self, v, ahora, extra=0):
         if self.todos:
@@ -213,7 +265,8 @@ class Vigilante:
             d = sp[e["sid"]] - e["s"]
             if d < 0:
                 continue
-            out.append((d / vel[e["sid"]] - (t - e["t"]), r, veh))
+            seg, _ = self.cal.eta(e["sid"], e["s"], sp[e["sid"]], e["t"], vel[e["sid"]])
+            out.append((seg - (t - e["t"]), r, veh))
         out.sort()
         return out
 
@@ -242,7 +295,7 @@ class Vigilante:
         if self.inicio:
             e.update(estado="activo", T=self.inicio, id=self.inicio)
         for tc, txt in self.cmds:
-            partes = txt.split()
+            partes = txt.lower().split()
             if len(partes) != 2 or partes[0] != str(i + 1) or dt.datetime.fromtimestamp(tc, BOGOTA).date() != fecha:
                 continue
             cmd = partes[1]
@@ -261,15 +314,29 @@ class Vigilante:
             e["estado"] = "listo"
         return e
 
+    def diag(self, texto, t=None):
+        """Anota un problema en el tema de control (privado); los registros de GitHub son públicos."""
+        t = t or time.time()
+        if t - self._ult_diag >= CADA_DIAG:
+            self._ult_diag = t
+            self.av.control(f"diag {texto}"[:200])
+
     # --- revisión en cada lectura ---------------------------------------------
     def revisar(self, t=None):
         t = t or time.time()
+        if self.av.errores:
+            errs, self.av.errores = self.av.errores, []
+            self.diag("ntfy " + ",".join(sorted(set(errs))), t)
         ahora = dt.datetime.fromtimestamp(t, BOGOTA)
         self._acumular(t)
-        if not self.inicio and any(v["modo"] == "preguntar" for v in self.viajes):
-            self._leer_ctl(t)
+        self._leer_ctl(t)
+        self._pedidos_app(t)
         for i, v in enumerate(self.viajes):
-            if v["modo"] == "preguntar":
+            if v["modo"] == "app":
+                e = self.app[i]
+                if t <= e["hasta"]:
+                    self._avisar(i, v, t, ahora, dict(estado="activo", T=e["T"], id=e["id"]), en_ventana=True)
+            elif v["modo"] == "preguntar":
                 self._revisar_preguntar(i, v, t, ahora)
             elif self.activo(v, ahora):
                 self._revisar_siempre(i, v, t, ahora)
@@ -286,13 +353,25 @@ class Vigilante:
                            prioridad=4, botones=[("Avísame ya", f"{n} ahora"), ("En 20 min", f"{n} 20"), ("Hoy no", f"{n} no")])
             self.av.control(f"{n} pregunta")
             return
-        if e["estado"] != "activo" or not self.activo(v, ahora, extra=EXTRA_FIN):
+        if e["estado"] != "activo":
             return
-        st = self.envios.setdefault((i, e["id"]), {"conf": False, "aviso": set(), "n": 0, "fin": False})
+        self._avisar(i, v, t, ahora, e, en_ventana=self.activo(v, ahora, extra=EXTRA_FIN))
+
+    def _avisar(self, i, v, t, ahora, e, en_ventana):
+        """Con un pedido de aviso vigente (e: T, id): confirma, «sal en N min» y «sal ya»."""
+        if not en_ventana:
+            return
+        st = self.envios.setdefault((i, e["id"]), {"conf": False, "aviso": set(), "n": 0, "fin": False, "recibido": False})
         if st["fin"] or st["n"] >= MAX_POR_VIAJE:
             return
         cands = [x for x in self._alcanzables(i, t, ahora) if t + x[0] - v["margen"] >= e["T"] - 60]
         if not cands:
+            if not st["conf"] and not st["recibido"] and t - e["id"] >= ESPERA_RECIBIDO:
+                rutas = "/".join(sorted({self._ruta(r) for r in v["rutas"]}))
+                if self.av.enviar(f"{v['nombre']}: recibido",
+                                  f"Aún no veo un {rutas} que alcances. Te aviso apenas aparezca uno."):
+                    st["recibido"] = True
+                    st["n"] += 1
             return
         eta, r, veh = cands[0]
         salir = eta - v["margen"]
@@ -307,11 +386,11 @@ class Vigilante:
         llega = ahora + dt.timedelta(seconds=eta)
         if tipo == "conf":
             titulo = f"{v['nombre']}: listo, te aviso"
-            msg = (f"Próximo que alcanzas: {self._ruta(r)} ~{llega:%H:%M}. "
+            msg = (f"Próximo que alcanzas: {self._bus(r, veh)} ~{llega:%H:%M}. "
                    f"Saldrías ~{ahora + dt.timedelta(seconds=salir):%H:%M}; te aviso {round(v['aviso'] / 60)} min antes.")
         else:
             titulo = f"{v['nombre']}: sal ya" if tipo == "ya" else f"{v['nombre']}: sal en {max(1, round(salir / 60))} min"
-            msg = f"{self._ruta(r)} llega a la parada ~{llega:%H:%M} (en {round(eta / 60)} min)."
+            msg = f"{self._bus(r, veh)} llega a la parada ~{llega:%H:%M} (en {round(eta / 60)} min)."
             if len(cands) > 1:
                 msg += f" Siguiente: {self._ruta(cands[1][1])} ~{ahora + dt.timedelta(seconds=cands[1][0]):%H:%M}."
         if not self.av.enviar(titulo, msg, prioridad={"ya": 5, "aviso": 4}.get(tipo, 3)):
@@ -322,7 +401,10 @@ class Vigilante:
             st["aviso"].add(veh)
         if tipo == "ya" or (tipo == "aviso" and not v["sal_ya"]):
             st["fin"] = True
-            if not self.inicio:
+            if v["modo"] == "app":
+                self.app[i]["hasta"] = 0
+                self.av.control(f"app-listo {e['id']}")
+            elif not self.inicio:
                 self.av.control(f"{i + 1} listo")
 
     def _revisar_siempre(self, i, v, t, ahora):
@@ -341,7 +423,7 @@ class Vigilante:
         else:
             return
         titulo = f"{v['nombre']}: sal ya" if tipo == "ya" else f"{v['nombre']}: sal en {max(1, round(salir / 60))} min"
-        msg = f"{self._ruta(r)} llega a la parada ~{ahora + dt.timedelta(seconds=eta):%H:%M} (en {round(eta / 60)} min)."
+        msg = f"{self._bus(r, veh)} llega a la parada ~{ahora + dt.timedelta(seconds=eta):%H:%M} (en {round(eta / 60)} min)."
         if len(lleg) > 1:
             msg += f" Siguiente: {self._ruta(lleg[1][1])} ~{ahora + dt.timedelta(seconds=lleg[1][0]):%H:%M}."
         if self.av.enviar(titulo, msg, prioridad=4 if tipo == "ya" else 3):
@@ -351,6 +433,10 @@ class Vigilante:
 
     def _ruta(self, r):
         return self.reg.red["rutas"].get(r, {}).get("nombre") or r
+
+    def _bus(self, r, veh):
+        """«H15 (bus T10547)»: el código pintado en el bus, para reconocerlo en la estación."""
+        return f"{self._ruta(r)} (bus {veh})" if veh else self._ruta(r)
 
 
 def _avisador(simular=False):
